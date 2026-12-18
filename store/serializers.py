@@ -1,0 +1,97 @@
+import json
+import re
+from pathlib import Path
+
+from rest_framework import serializers
+
+from .models import Category, Product, ProductImage, ProductVariant, SiteSettings, Order, OrderItem
+
+LOCATIONS = json.loads(Path(__file__).with_name("locations.json").read_text(encoding="utf-8"))
+
+
+class CategorySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Category
+        fields = ["id", "name", "slug", "image"]
+
+
+class SettingsSerializer(serializers.ModelSerializer):
+    announcement = serializers.SerializerMethodField()
+
+    def get_announcement(self, obj):
+        fee = format(obj.delivery_fee, ".2f").rstrip("0").rstrip(".")
+        return obj.announcement.replace("{fee}", fee)
+
+    class Meta:
+        model = SiteSettings
+        exclude = ["id"]
+
+
+class ImageSerializer(serializers.ModelSerializer):
+    image = serializers.SerializerMethodField()
+
+    def get_image(self, obj):
+        return obj.image.url
+
+    class Meta:
+        model = ProductImage
+        fields = ["color", "image"]
+
+
+class VariantSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ProductVariant
+        fields = ["id", "size", "color_name", "color_hex", "stock"]
+
+
+class ProductSerializer(serializers.ModelSerializer):
+    images = ImageSerializer(many=True)
+    variants = VariantSerializer(many=True)
+
+    class Meta:
+        model = Product
+        exclude = ["is_active"]
+
+
+class RequestedItem(serializers.Serializer):
+    variant = serializers.IntegerField(min_value=1, max_value=2147483647)
+    quantity = serializers.IntegerField(min_value=1, max_value=999)
+
+
+class CheckoutSerializer(serializers.Serializer):
+    full_name = serializers.CharField(min_length=3, max_length=120)
+    phone = serializers.CharField(max_length=20)
+    wilaya = serializers.CharField(max_length=100)
+    municipality = serializers.CharField(max_length=100)
+    address = serializers.CharField(min_length=5, max_length=300)
+    notes = serializers.CharField(max_length=500, required=False, allow_blank=True)
+    items = RequestedItem(many=True, allow_empty=False, max_length=50)
+    expected_total = serializers.DecimalField(max_digits=12, decimal_places=2, required=False)
+
+    def validate_phone(self, value):
+        phone = re.sub(r"[\s-]", "", value)
+        if not re.fullmatch(r"(?:0|\+213)[567][0-9]{8}", phone):
+            raise serializers.ValidationError("رقم الهاتف غير صحيح")
+        return phone.replace("+213", "0")
+
+    def validate(self, data):
+        if data["municipality"] not in LOCATIONS.get(data["wilaya"], []):
+            raise serializers.ValidationError("تحقق من الولاية والبلدية")
+        rows = data["items"]
+        if len({item["variant"] for item in rows}) != len(rows):
+            raise serializers.ValidationError("لا تكرر نفس الخيار")
+        return data
+
+
+class ItemReceipt(serializers.ModelSerializer):
+    class Meta:
+        model = OrderItem
+        fields = ["product_name", "color", "size", "quantity", "unit_price", "total_price"]
+
+
+class Receipt(serializers.ModelSerializer):
+    items = ItemReceipt(many=True)
+
+    class Meta:
+        model = Order
+        fields = ["reference", "items", "subtotal", "delivery_fee", "total"]
