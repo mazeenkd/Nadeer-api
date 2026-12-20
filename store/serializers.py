@@ -66,6 +66,11 @@ class CheckoutSerializer(serializers.Serializer):
     address = serializers.CharField(min_length=5, max_length=300)
     notes = serializers.CharField(max_length=500, required=False, allow_blank=True)
     items = RequestedItem(many=True, allow_empty=False, max_length=50)
+    promo_code = serializers.CharField(max_length=32, required=False)
+
+    def validate_promo_code(self, value):
+        return value.upper()
+
     expected_total = serializers.DecimalField(max_digits=12, decimal_places=2, required=False)
 
     def validate_phone(self, value):
@@ -94,4 +99,4 @@ class Receipt(serializers.ModelSerializer):
 
     class Meta:
         model = Order
-        fields = ["reference", "items", "subtotal", "delivery_fee", "total"]
+        fields = ["reference", "items", "subtotal", "promo_code", "promo_percent", "discount", "delivery_fee", "total"]

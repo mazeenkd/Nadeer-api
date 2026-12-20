@@ -99,7 +99,18 @@ def reference():
     return "ND-" + uuid4().hex[:16].upper()
 
 
+class Promotion(models.Model):
+    code = models.CharField(max_length=32, unique=True)
+    influencer = models.CharField(max_length=100)
+    percent = models.PositiveSmallIntegerField()
+    active = models.BooleanField(default=True)
+
+
 class Order(models.Model):
+    promotion = models.ForeignKey(Promotion, null=True, blank=True, on_delete=models.PROTECT)
+    promo_code = models.CharField(max_length=32, blank=True)
+    promo_percent = models.PositiveSmallIntegerField(default=0)
+    discount = money(default=0)
     class Status(models.TextChoices):
         NEW = "new", "Nouvelle commande"
         CONFIRMED = "confirmed", "Confirmée"

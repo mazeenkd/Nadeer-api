@@ -49,6 +49,21 @@ class StoreTests(TestCase):
         self.assertEqual(self.client.get("/api/orders/").status_code, 405)
         self.assertEqual(self.client.get("/api/orders/" + response.json()["reference"] + "/").status_code, 404)
 
+    def test_promo(self):
+        from .models import Promotion
+        offer = Promotion.objects.create(code="AMAL", influencer="Amal", percent=15)
+        self.assertEqual(self.client.get("/api/promo/?code=amal").json(), {"code":"AMAL","percent":15})
+        self.assertEqual(self.submit(promo_code="other").status_code, 409)
+        self.assertEqual(self.submit(promo_code="amal", expected_total="9500").status_code, 409)
+        result = self.submit(promo_code=" amal ", expected_total="8165", discount=9999).json()
+        self.assertEqual(result["discount"], "1335.00")
+        offer.active = False
+        offer.save()
+        self.assertEqual(self.submit(promo_code="amal", expected_total="8165").json(), result)
+        self.key = str(uuid4())
+        self.assertEqual(self.submit(promo_code="amal").status_code, 409)
+        self.assertEqual(ProductVariant.objects.get(size="S").stock, 2)
+
     def test_fixed_cart_fee(self):
         items = [dict(variant=v.pk, quantity=2) for v in self.variants]
         result = self.submit(items=items).json()

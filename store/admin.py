@@ -71,12 +71,12 @@ def export(modeladmin, request, queryset):
     response.write("\ufeff")
     writer = csv.writer(response, delimiter=";", quoting=csv.QUOTE_ALL)
     writer.writerow(["Référence", "Date", "Client", "Téléphone", "Wilaya", "Commune", "Adresse",
-                     "Notes", "Statut", "Articles", "Livraison", "Total DZD"])
+                     "Notes", "Statut", "Articles", "Code promo", "Remise", "Livraison", "Total DZD"])
     for order in queryset.prefetch_related("items"):
         items = ", ".join(f"{i.product_name} {i.color} {i.size} ×{i.quantity}" for i in order.items.all())
         writer.writerow(map(safe_cell, [order.reference, order.created_at.isoformat(), order.full_name,
             order.phone, order.wilaya, order.municipality, order.address, order.notes,
-            order.get_status_display(), items, order.delivery_fee, order.total]))
+            order.get_status_display(), items, order.promo_code, order.discount, order.delivery_fee, order.total]))
     return response
 
 

@@ -1,4 +1,6 @@
 import os
+import socket
+from ipaddress import ip_address
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -11,6 +13,15 @@ ALLOWED_HOSTS = os.getenv("DJANGO_HOSTS", "localhost,127.0.0.1").split(",")
 CSRF_TRUSTED_ORIGINS = os.getenv(
     "DJANGO_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000" if DEBUG else ""
 ).split(",") if DEBUG or os.getenv("DJANGO_ORIGINS") else []
+if DEBUG:
+    # Phones reach the Next development proxy via this computer's LAN address.
+    try:
+        addresses = socket.gethostbyname_ex(socket.gethostname())[2]
+    except OSError:
+        addresses = []
+    CSRF_TRUSTED_ORIGINS.extend(
+        f"http://{address}:3000" for address in addresses if ip_address(address).is_private
+    )
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SECURE_SSL_REDIRECT = True

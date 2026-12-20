@@ -1,6 +1,7 @@
 import hashlib
 import json
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
+from .models import Promotion
 from uuid import UUID
 
 from django.db import IntegrityError, transaction
@@ -29,6 +30,16 @@ def settings(request):
 @api_view(["GET"])
 def checkout(request):
     return Response({"token": get_token(request), "locations": api.LOCATIONS})
+
+
+@never_cache
+@api_view(["GET"])
+def promo(request):
+    code = request.query_params.get("code", "").strip().upper()
+    offer = Promotion.objects.filter(code=code, active=True).first() if 0 < len(code) <= 32 else None
+    if not offer:
+        return Response({"detail": "رمز الخصم غير صالح أو متوقف."}, status=400)
+    return Response({"code": offer.code, "percent": offer.percent})
 
 
 class Categories(generics.ListAPIView):
@@ -100,7 +111,14 @@ def create_order(key, fingerprint, data):
                                color=variant.color_name, size=variant.size, quantity=qty,
                                unit_price=product.price, total_price=qty * product.price))
     fee = SiteSettings.current().delivery_fee
-    total = subtotal + fee
+    discount = Decimal("0")
+    if code := data.get("promo_code"):
+        offer = Promotion.objects.select_for_update().filter(code=code, active=True).first()
+        if not offer:
+            raise Conflict("رمز الخصم غير صالح أو متوقف. احذفه أو أدخل رمزًا آخر.")
+        discount = (subtotal * offer.percent / 100).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        data.update(promotion=offer, promo_percent=offer.percent, discount=discount)
+    total = subtotal - discount + fee
     if total != data.pop("expected_total", total) or total >= 10**10:
         raise Conflict("تغيّر المبلغ. حدّث الصفحة وراجع الطلب قبل التأكيد.")
     order = Order.objects.create(request_key=key, fingerprint=fingerprint, **data,
