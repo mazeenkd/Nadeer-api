@@ -119,8 +119,8 @@ class DashboardTests(TestCase):
                 "color_hex": "#344438", "sku": "A2", "stock": 5}
         self.assertEqual(self.call("variants", "post", data).status_code, 201)
         self.assertEqual(self.call("variants", "post", data).status_code, 400)
-        self.assertEqual(self.call("settings", "patch", {"delivery_fee": 750}).status_code, 200)
-        self.assertEqual(SiteSettings.current().delivery_fee, 750)
+        self.assertEqual(self.call("settings", "patch", {"announcement": "New"}).status_code, 200)
+        self.assertEqual(SiteSettings.current().announcement, "New")
 
     @override_settings(STORAGES={"default": {"BACKEND": "django.core.files.storage.InMemoryStorage"}})
     def test_create_draft_and_upload_image(self):

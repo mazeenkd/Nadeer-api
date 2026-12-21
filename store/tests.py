@@ -70,10 +70,32 @@ class StoreTests(TestCase):
         self.assertEqual((result["delivery_fee"], result["total"]), ("600.00", "36200.00"))
         self.assertEqual(len(result["items"]), 2)
 
-    def test_configurable_fee(self):
+    def test_delivery_quotes_and_pickup(self):
         SiteSettings.objects.create(delivery_fee=750)
-        self.assertIn("750", self.client.get("/api/settings/").json()["announcement"])
-        self.assertEqual(self.submit().json()["total"], "9650.00")
+        public = self.client.get("/api/settings/").json()
+        self.assertIn("300", public["announcement"])
+        checkout = self.client.get("/api/checkout/").json()
+        self.assertEqual(public["delivery_rates"], checkout["rates"])
+        self.assertEqual(len(checkout["rates"]), 56)
+        self.assertTrue(checkout["rates"].keys() <= checkout["locations"].keys())
+        self.assertEqual(checkout["rates"]["بشار"], {"home": 1300, "desk": 900})
+        self.assertEqual(self.submit(delivery_method="unknown").status_code, 400)
+        self.assertEqual(self.submit(delivery_method="desk", expected_total=9000).status_code, 409)
+        response = self.submit(delivery_method="desk", address="", delivery_fee=0, expected_total=9300)
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()["delivery_fee"], "400.00")
+        self.assertEqual(Order.objects.get().delivery_method, "desk")
+
+    def test_wilaya_price_with_discount(self):
+        from .models import Promotion
+        from .serializers import LOCATIONS
+        Promotion.objects.create(code="SAVE", influencer="Test", percent=10)
+        for name in ("برج باجي مختار", "عين قزام", "آفلو"):
+            self.assertEqual(self.submit(wilaya=name, municipality=LOCATIONS[name][0]).status_code, 400)
+        response = self.submit(wilaya="جانت", municipality=LOCATIONS["جانت"][0],
+                               delivery_method="home", promo_code="SAVE")
+        self.assertEqual(response.json()["total"], "10260.00")
+        self.assertEqual(response.json()["delivery_fee"], "2250.00")
 
     def test_validation(self):
         for changes in [dict(phone="0451234567"), dict(wilaya="وهران"), dict(address=""),

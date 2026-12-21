@@ -29,7 +29,7 @@ def settings(request):
 @never_cache
 @api_view(["GET"])
 def checkout(request):
-    return Response({"token": get_token(request), "locations": api.LOCATIONS})
+    return Response({"token": get_token(request), "locations": api.LOCATIONS, "rates": api.RATES})
 
 
 @never_cache
@@ -110,7 +110,7 @@ def create_order(key, fingerprint, data):
         items.append(OrderItem(product=product, product_name=product.name, variant=variant,
                                color=variant.color_name, size=variant.size, quantity=qty,
                                unit_price=product.price, total_price=qty * product.price))
-    fee = SiteSettings.current().delivery_fee
+    fee = api.RATES[data["wilaya"]][data.get("delivery_method", "home")]
     discount = Decimal("0")
     if code := data.get("promo_code"):
         offer = Promotion.objects.select_for_update().filter(code=code, active=True).first()

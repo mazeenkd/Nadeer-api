@@ -131,6 +131,7 @@ class Order(models.Model):
     notes = models.TextField(blank=True)
     internal_notes = models.TextField(blank=True)
     subtotal = money()
+    delivery_method = models.CharField(max_length=8, choices=[("home", "Domicile"), ("desk", "Stop desk")], default="home")
     delivery_fee = money()
     total = money()
     status = models.CharField(max_length=20, choices=Status, default=Status.NEW, db_index=True)

@@ -71,25 +71,25 @@ def export(modeladmin, request, queryset):
     response.write("\ufeff")
     writer = csv.writer(response, delimiter=";", quoting=csv.QUOTE_ALL)
     writer.writerow(["Référence", "Date", "Client", "Téléphone", "Wilaya", "Commune", "Adresse",
-                     "Notes", "Statut", "Articles", "Code promo", "Remise", "Livraison", "Total DZD"])
+                     "Notes", "Statut", "Articles", "Code promo", "Remise", "Mode de livraison", "Livraison", "Total DZD"])
     for order in queryset.prefetch_related("items"):
         items = ", ".join(f"{i.product_name} {i.color} {i.size} ×{i.quantity}" for i in order.items.all())
         writer.writerow(map(safe_cell, [order.reference, order.created_at.isoformat(), order.full_name,
             order.phone, order.wilaya, order.municipality, order.address, order.notes,
-            order.get_status_display(), items, order.promo_code, order.discount, order.delivery_fee, order.total]))
+            order.get_status_display(), items, order.promo_code, order.discount, order.get_delivery_method_display(), order.delivery_fee, order.total]))
     return response
 
 
 @admin.register(Order)
 class OrderAdmin(admin.ModelAdmin):
     list_display = ("reference", "full_name", "phone", "contact", "wilaya", "total", "status", "created_at")
-    list_filter = ("created_at", "status", "wilaya")
+    list_filter = ("delivery_method", "created_at", "status", "wilaya")
     search_fields = ("reference", "phone")
     ordering = ("-created_at",)
     inlines = [OrderInline]
     exclude = ("fingerprint", "request_key")
     readonly_fields = ("reference", "created_at", "full_name", "phone", "contact", "wilaya",
-                       "municipality", "address", "notes", "subtotal", "delivery_fee", "total")
+                       "municipality", "address", "delivery_method", "notes", "subtotal", "delivery_fee", "total")
     actions = [export] + [status_action(s) for s in Order.Status]
 
     def has_add_permission(self, request):
@@ -106,6 +106,8 @@ class OrderAdmin(admin.ModelAdmin):
 
 @admin.register(SiteSettings)
 class SettingsAdmin(admin.ModelAdmin):
+    exclude = ("delivery_fee",)
+
     def has_add_permission(self, request):
         return not SiteSettings.objects.exists() and super().has_add_permission(request)
 

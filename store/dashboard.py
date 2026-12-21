@@ -114,7 +114,7 @@ class StaffOrder(serializers.ModelSerializer):
         model = Order
         fields = ["id", "reference", "full_name", "phone", "wilaya", "municipality", "address",
                   "notes", "internal_notes", "status", "promo_code", "promo_percent", "discount", "subtotal", "delivery_fee", "total",
-                  "created_at", "items"]
+                  "created_at", "delivery_method", "items"]
 
 
 class OrderChange(serializers.Serializer):
@@ -321,7 +321,7 @@ class Images(StaffView):
 class SettingsForm(serializers.ModelSerializer):
     class Meta:
         model = SiteSettings
-        fields = ["delivery_fee", "whatsapp", "instagram", "facebook", "announcement",
+        fields = ["whatsapp", "instagram", "facebook", "announcement",
                   "hero_title", "hero_subtitle"]
 
 
